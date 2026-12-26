@@ -41,6 +41,10 @@ python3 build/loop_pack.py WORK site
 
 Create `WORK/dem`, `WORK/img` and `WORK/tmp` first.
 
+## Licence
+
+The code is under the [MIT licence](LICENSE). The map data, aerial photos, elevation data and textures keep their own terms, listed below.
+
 ## Data and credits
 
 - Aerial photos: © Autonomous Province of Bolzano, South Tyrol, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped into squares. They stop at the provincial border; the ground beyond is drawn from map data.
