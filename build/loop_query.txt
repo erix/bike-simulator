@@ -1,0 +1,6 @@
+[out:json][timeout:180][bbox:46.44,11.82,46.63,12.07];
+(way[highway~"^(primary|secondary|tertiary|unclassified|residential|service|track|path|cycleway)$"];
+ way[building]; way[natural~"^(wood|grassland|scrub|scree|bare_rock|water)$"]; way[landuse~"^(forest|meadow|grass)$"];
+ relation[natural~"^(wood|grassland|scrub|scree|bare_rock|water)$"]; relation[landuse~"^(forest|meadow|grass)$"];
+ way[waterway~"^(stream|river)$"]; way[aerialway]; node[aerialway=pylon]; node[natural=peak];);
+out geom;

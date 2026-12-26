@@ -1,0 +1,9 @@
+__pycache__/
+.DS_Store
+.claude/
+# unrelated file that happens to sit in this folder
+/index.html
+# scripts of the first single-pass build, replaced by build/loop_*.py
+/build/route.py
+/build/fetch.py
+/build/check.py

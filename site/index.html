@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dolomites Bike Day Ride</title>
+<meta name="claude:search" content="A 3D bike ride along the real road of the Passo Campolongo in the Dolomites, from Corvara in Badia over the pass to Arabba. Built from real elevation data, aerial photos and map data, with rider, chase and drone views, and support for Bluetooth smart bikes when run locally.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fb0d0;font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;color:#fff}
+canvas{display:block}
+.panel{position:fixed;background:rgba(12,18,26,.55);backdrop-filter:blur(8px);border-radius:12px}
+#info{left:12px;top:12px;padding:10px 14px;min-width:190px}
+#info h1{margin:0;font-size:15px}
+#where{opacity:.8}
+#stats{display:flex;gap:16px;margin-top:8px}
+#stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+#stats span{opacity:.7;font-size:11px}
+#bar{left:12px;right:12px;bottom:12px;padding:8px 10px}
+#profile{display:block;width:100%;height:44px;cursor:pointer;touch-action:none}
+#buttons{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+button{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:8px;padding:6px 11px;cursor:pointer}
+button[aria-pressed=true]{background:#f2c14e;color:#1b1b1b}
+#setup{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:12px}
+#setup label{display:flex;gap:6px;align-items:center}
+#setup input[type=range]{width:110px}
+#weight{width:54px;font:inherit;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:6px;padding:3px 6px}
+#bikeStatus{opacity:.85}
+[hidden]{display:none!important}
+#connect{background:#2f7de1}
+#pow{color:#f2c14e}
+#credit{margin-left:auto;font-size:10px;opacity:.65;max-width:520px;text-align:right}
+#credit a{color:inherit}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.peak{position:absolute;transform:translate(-50%,-100%);text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap;font-size:12px}
+.peak i{display:block;width:1px;height:18px;margin:2px auto 0;background:#fff}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#16202c;z-index:5}
+#loading[hidden]{display:none}
+#loading p{opacity:.8;margin:12px 24px;text-align:center}
+#track{width:min(320px,70vw);height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+#fill{width:2%;height:100%;background:#f2c14e;transition:width .2s}
+#detail{font-size:12px;opacity:.6}
+#problem{max-width:80vw;white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;color:#ffb4a8;text-align:center}
+body.clean .panel{display:none}
+#menu{position:fixed;inset:0;z-index:4;overflow:auto;background:#141c28;padding:24px 16px;text-align:center}
+#menu h2{margin:0 0 4px;font-size:22px}
+#menu>p{opacity:.75;margin:0 0 16px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;max-width:900px;margin:0 auto}
+.card{background:rgba(255,255,255,.08);border-radius:14px;padding:14px;text-align:left}
+.card h3{margin:0;font-size:17px}
+.card small{opacity:.7}
+.card canvas{display:block;width:100%;height:64px;margin:10px 0}
+.card b{font-size:15px}
+.card div{display:flex;gap:8px;margin-top:10px}
+.card button{padding:10px 16px}
+.card button.go{background:#2f7de1}
+#menuFoot{margin-top:18px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+#menuFoot button{padding:10px 16px}
+</style>
+</head>
+<body>
+<div id="labels"></div>
+<div class="panel" id="info">
+  <h1 id="rideName">Dolomites Bike Day</h1><div id="where"></div>
+  <div id="stats"><div><b id="pow">–</b><span>watts</span></div><div><b id="cad">–</b><span>rpm</span></div><div><b id="spd">–</b><span>km/h</span></div><div><b id="grd">–</b><span>% grade</span></div><div id="hrBox" hidden><b id="hr">–</b><span>bpm</span></div></div>
+  <div id="stats2" style="display:flex;gap:16px;margin-top:6px;opacity:.85"><span><b id="tim">00:00</b> time</span><span><b id="dist">0</b> km</span><span><b id="climb">0</b> m climbed</span><span><b id="avg">0</b> W avg</span><span><b id="alt">–</b> m alt</span></div>
+</div>
+<div class="panel" id="bar">
+  <canvas id="profile"></canvas>
+  <div id="buttons">
+    <button id="rides">Rides</button>
+    <button id="connect">Connect bike</button>
+    <button id="play">Pause</button>
+    <button data-view="driver" aria-pressed="true">Rider</button>
+    <button data-view="chase">Chase</button>
+    <button data-view="drone">Drone</button>
+    <button id="rate">Speed 1×</button>
+    <button id="peaks" aria-pressed="true">Peak names</button>
+    <button id="hide" title="Press H to bring the panels back">Hide UI</button>
+    <button id="erg" hidden title="Hold a fixed power instead of following the gradient">ERG</button>
+    <button id="heart" hidden>Add heart rate</button>
+    <div id="credit">Aerial photo © Autonomous Province of Bolzano, CC BY 4.0 · Map data © OpenStreetMap contributors (ODbL) · Surface textures: Poly Haven (CC0) · Elevation: Terrain Tiles (Mapzen / AWS Open Data; EU-DEM produced using Copernicus data funded by the EU)</div>
+  </div>
+  <div id="setup">
+    <label id="wattsBox"><span id="wattsLabel">Demo power 250 W</span><input id="watts" type="range" min="80" max="600" step="10" value="250"></label>
+    <label>Rider kg <input id="weight" type="number" min="35" max="160" value="75"></label>
+    <label><span id="diffLabel">Gradient feel 100%</span><input id="difficulty" type="range" min="0" max="100" step="5" value="100"></label>
+    <span id="bikeStatus">No bike connected: demo rider</span>
+  </div>
+</div>
+<div id="menu" hidden>
+  <h2>Where to today?</h2><p>Dolomites Bike Day, Alta Badia</p>
+  <div id="cards"></div>
+  <div id="menuFoot"><button id="connect2">Connect bike</button><span id="bikeStatus2"></span><button id="back" hidden>Back to the ride</button></div>
+</div>
+<div id="loading"><h2>Dolomites Bike Day</h2><div id="track"><div id="fill"></div></div><p id="step">Downloading the ride's code…</p><p id="detail"></p><p id="problem"></p></div>
+<script>
+// plain script, so it still reports when the modules below fail to load or run
+(() => {
+  const el = id => document.getElementById(id);
+  let start = Date.now(), changed = start, pct = 2;
+  setInterval(() => {
+    if (el('loading').hidden) return;
+    const quiet = Math.round((Date.now() - changed) / 1000);
+    el('detail').textContent = `${pct}% · ${Math.round((Date.now() - start) / 1000)} s` + (quiet > 15 ? ` · no progress for ${quiet} s` : '');
+  }, 500);
+  window.progressStart = text => {
+    el('loading').hidden = false; el('problem').textContent = ''; start = changed = Date.now();
+    window.progress(2, text);
+  };
+  window.progress = (percent, text) => {
+    pct = Math.round(percent); changed = Date.now();
+    el('fill').style.width = pct + '%';
+    if (text) el('step').textContent = text;
+  };
+  const problem = text => { const p = el('problem'); if (p && !p.textContent.includes(text)) p.textContent += text + '\n'; };
+  addEventListener('error', e => {
+    const t = e.target;
+    problem(t && t !== window && (t.src || t.href) ? 'Could not download ' + (t.src || t.href) : `Error: ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`);
+  }, true);
+  addEventListener('unhandledrejection', e => problem('Error: ' + (e.reason && e.reason.message || e.reason)));
+  window.progress(4, 'Downloading the 3D library from cdn.jsdelivr.net…');
+  import('./js/three.js')
+    .then(() => { window.progress(10, 'Starting…'); return import('./js/main.js'); })
+    .catch(e => problem('Could not start: ' + e.message));
+})();
+</script>
+</body>
+</html>
