@@ -22,5 +22,250 @@ export const STREET = {
    {at: [-10.2, 3021.6], floors: 4, wall: "#f4f2ec", wood: "#6a4530", plaster: 3, balc: "wood", roof: "#4b4a4c", shop: true },
    {at: [75.4, 3067.8], floors: 5, wall: "#efe2c4", wood: "#6a4530", plaster: 1, balc: "wood", flowers: "#c0222c", roof: "#4b4a4c", shop: true },
    {at: [0.1, 2973.1], floors: 5, wall: "#f4f2ec", wood: "#c48a55", plaster: 1, balc: "glass", roof: "#4b4a4c", shop: true }
+  ],
+  falzarego: [
+   {"at": [10262.6, -159.2], "floors": 3, "wall": "#ecd9a0", "plaster": 1, "balc": "none", "roof": "#5a463c", "shutters": "#5e4030", "shop": true},
+   {"at": [10288.8, -166.3], "floors": 3, "wall": "#ecd9a0", "plaster": 1, "balc": "none", "roof": "#5a463c", "shutters": "#5e4030"},
+   {"at": [10288.4, -116.2], "floors": 3, "wall": "#f4f2ec", "plaster": 1, "balc": "none", "roof": "#4b4a4c", "wood": "#5a463c", "shutters": "#4f7a5e"}
+  ],
+  valparola: [
+   {"at": [8686.3, 1296.8], "floors": 3, "wall": "#f4f2ec", "plaster": 2, "balc": "wood", "roof": "#4b4a4c", "wood": "#8d5c3a", "shutters": "#5e4030"}
   ]
+};
+
+// Villages where the photos show a shared local style: every other house within `r` metres takes one of these.
+export const AREAS = {
+ "campolongo": [
+  {
+   "at": [
+    15.3,
+    -2467.1
+   ],
+   "r": 460,
+   "looks": [
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#66605a",
+     "wood": "#f0bc7c",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#9a6c4c",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#5a463c",
+     "wood": "#dc9a60"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 3,
+     "balc": "wood",
+     "roof": "#66605a",
+     "wood": "#9a6c4c"
+    }
+   ]
+  }
+ ],
+ "livinallongo": [
+  {
+   "at": [
+    15.3,
+    -2467.1
+   ],
+   "r": 460,
+   "looks": [
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#66605a",
+     "wood": "#f0bc7c",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#9a6c4c",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#5a463c",
+     "wood": "#dc9a60"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 3,
+     "balc": "wood",
+     "roof": "#66605a",
+     "wood": "#9a6c4c"
+    }
+   ]
+  },
+  {
+   "at": [
+    6143.3,
+    -4300.7
+   ],
+   "r": 520,
+   "looks": [
+    {
+     "wall": "#efd28c",
+     "plaster": 1,
+     "balc": "none",
+     "roof": "#4b4a4c",
+     "shutters": "#5e4030"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 1,
+     "balc": "none",
+     "roof": "#4b4a4c",
+     "shutters": "#5e4030"
+    },
+    {
+     "wall": "#d98a5e",
+     "plaster": 1,
+     "balc": "none",
+     "roof": "#4b4a4c",
+     "shutters": "#5e4030"
+    },
+    {
+     "wall": "#f4f2ec",
+     "plaster": 1,
+     "balc": "none",
+     "roof": "#4b4a4c",
+     "shutters": "#5e4030"
+    },
+    {
+     "wall": "#efd28c",
+     "plaster": 3,
+     "balc": "none",
+     "roof": "#4b4a4c",
+     "wood": "#6a4530",
+     "shutters": "#5e4030"
+    }
+   ]
+  }
+ ],
+ "valparola": [
+  {
+   "at": [
+    4213.0,
+    5834.3
+   ],
+   "r": 900,
+   "looks": [
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#5a463c",
+     "wood": "#f0bc7c"
+    },
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#c0875a",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#f0bc7c"
+    }
+   ]
+  }
+ ],
+ "labadia": [
+  {
+   "at": [
+    4213.0,
+    5834.3
+   ],
+   "r": 900,
+   "looks": [
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#5a463c",
+     "wood": "#f0bc7c"
+    },
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#c0875a",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#f0bc7c"
+    }
+   ]
+  },
+  {
+   "at": [
+    2221.4,
+    7034.5
+   ],
+   "r": 520,
+   "looks": [
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#5a463c",
+     "wood": "#dc9a60",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#efe2c4",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#c0875a",
+     "flowers": "#c0222c"
+    },
+    {
+     "wall": "#f0bc7c",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#f0bc7c"
+    },
+    {
+     "wall": "#f4f2ec",
+     "plaster": 2,
+     "balc": "wood",
+     "roof": "#4b4a4c",
+     "wood": "#9a6c4c",
+     "flowers": "#c0222c"
+    }
+   ]
+  }
+ ]
 };

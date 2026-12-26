@@ -80,7 +80,7 @@ The code is under the [MIT licence](LICENSE). The map data, aerial photos, eleva
 - Aerial photos: © Autonomous Province of Bolzano, South Tyrol, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped into squares. They stop at the provincial border; the ground beyond is drawn from map data.
 - Map data in `site/data/*.json`: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/).
 - Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen / AWS Open Data), with EU-DEM data produced using Copernicus data funded by the European Union. See the [full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
-- Looks of the buildings on Corvara's main street (`site/js/streetstyles.js`): noted by eye from [Mapillary](https://www.mapillary.com) street photos by the user doriel, September 2025, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No photo is copied into the project.
+- Looks of the buildings in the villages and at the pass summits (`site/js/streetstyles.js`): noted by eye from [Mapillary](https://www.mapillary.com) street photos, mostly by doriel (2025), also masterofnoroad (2022), joostjakob (2021) and other contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No photo is copied into the project.
 - Surface textures: [Poly Haven](https://polyhaven.com), CC0.
 
 The screenshots show the same data, under the same terms.

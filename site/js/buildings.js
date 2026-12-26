@@ -2,7 +2,7 @@
 import * as THREE from './three.js';
 import { CELL, clamp, rng, pixels } from './world.js';
 import { Soup, makeCar } from './scenery.js';
-import { STREET } from './streetstyles.js';
+import { STREET, AREAS } from './streetstyles.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lambert = o => new THREE.MeshLambertMaterial(o);
@@ -90,7 +90,9 @@ export function prepareBuildings(world) {
     const p = fitBesideRoad(world.road, b.p);
     if (!p) continue;
     const [ox, oy] = centroid(b.p), look = (STREET[world.id] || []).find(o => Math.hypot(o.at[0] - ox, o.at[1] - oy) < 1.5);
-    world.houses.push({ ...b, p, look, ...analyse(p) });
+    const village = (AREAS[world.id] || []).find(o => Math.hypot(o.at[0] - ox, o.at[1] - oy) < o.r);
+    const local = village && village.looks[Math.abs(Math.round(ox * 7 + oy * 13)) % village.looks.length];
+    world.houses.push({ ...b, p, look, villageLook: local && { ...local, shop: !!(b.n || b.a) }, ...analyse(p) });
     const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
     for (let x = Math.min(...xs) - 3; x <= Math.max(...xs) + 3; x += 3) for (let y = Math.min(...ys) - 3; y <= Math.max(...ys) + 3; y += 3)
       if (inside(x, y, p) || [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, c]) => inside(x + a, y + c, p))) world.buildingGrid.add(Math.round(x / 6) + ',' + Math.round(y / 6));
@@ -219,7 +221,7 @@ export function addBuildings(scene, world, tex, photos) {
   const blooms = new Map();
   const names = [];
   for (const b of world.houses) {
-    const look = b.look;
+    let look = b.look;
     const { p, local, wings } = b;
     const n = p.length, c = centroid(p);
     const gs = p.map(([x, y]) => world.height(x, y));
@@ -228,6 +230,7 @@ export function addBuildings(scene, world, tex, photos) {
     const ccw = area > 0 ? 1 : -1; area = Math.abs(area);
     const church = b.t === 'church' || b.a === 'place_of_worship', chapel = b.t === 'chapel';
     const shed = !church && !chapel && area < 55, big = area > 180;
+    if (!look && !shed && !church && !chapel) look = b.villageLook;
     const floors = look?.floors || +b.l || (shed ? 1 : big ? 3 + (r() < 0.25 ? 1 : 0) : 2 + (r() < 0.3 ? 1 : 0));
     const eave = g1 + (church ? 10 : chapel ? 5 : shed ? 2.7 : floors * 2.9);
     const rd = road.near(c[0], c[1]);
