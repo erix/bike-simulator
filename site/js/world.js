@@ -123,13 +123,26 @@ function buildRoad(route, heights) {
     }
     return bi < 0 ? null : { d: Math.sqrt(best), i: bi };
   }
+  // highest the ground may be here without spilling onto any stretch of road nearby, such as the lower bend of a hairpin
+  function ceiling(px, py) {
+    const cx = Math.floor(px / 32), cy = Math.floor(py / 32);
+    let top = Infinity;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const l = hashCells.get((cx + i) + ',' + (cy + j));
+      if (l) for (const s of l) {
+        const bed = h[s] - 0.42;
+        if (bed < top) top = Math.min(top, bed + Math.max(0, Math.sqrt((x[s] - px) ** 2 + (y[s] - py) ** 2) - 8) * 1.6);
+      }
+    }
+    return top;
+  }
   // position at distance s along the road, offset metres to the right of travel
   function at(s, off = 0, out = new THREE.Vector3()) {
     const f = clamp(s / STEP, 0, n - 1.001), i = f | 0, t = f - i;
     const dx = lerp(tx[i], tx[i + 1], t), dy = lerp(ty[i], ty[i + 1], t);
     return out.set(lerp(x[i], x[i + 1], t) + dy * off, lerp(h[i], h[i + 1], t), -(lerp(y[i], y[i + 1], t) - dx * off));
   }
-  return { STEP, n, x, y, h, tx, ty, near, at, length: (n - 1) * STEP };
+  return { STEP, n, x, y, h, tx, ty, near, ceiling, at, length: (n - 1) * STEP };
 }
 
 // ---------- terrain material ----------
@@ -223,7 +236,7 @@ export async function buildWorld(id) {
     const r = road.near(x, y);
     if (!r || r.d > 38) return natural(x, y);
     const bed = road.h[r.i] - 0.42;
-    return r.d < 7.5 ? bed : lerp(bed, natural(x, y), smooth((r.d - 7.5) / 30));
+    return Math.min(r.d < 7.5 ? bed : lerp(bed, natural(x, y), smooth((r.d - 7.5) / 30)), road.ceiling(x, y));
   }
   return { scene, base, natural, height, land, road, inReach, isBeside, village: () => false, near: { x0: gn.x0, y0: gn.y0, x1: nx1, y1: ny1 }, far: gf };
 }

@@ -46,6 +46,20 @@ export function addRoad(scene, world, tex) {
   strip(-3.4, 3.4, 0, 0, asphalt, 12);
   strip(-4.5, -3.35, -0.45, -0.015, gravel, 6);
   strip(3.35, 4.5, -0.015, -0.45, gravel, 6);
+  // stone retaining walls wherever the road stands above the ground, as on the upper bends of a hairpin
+  const wall = new Soup();
+  for (const side of [-4.5, 4.5]) for (let s = 0; s < road.length - 4; s += 4) {
+    const a = road.at(s, side), b = road.at(s + 4, side);
+    a.y -= 0.45; b.y -= 0.45;
+    const ga = world.height(a.x, -a.z), gb = world.height(b.x, -b.z);
+    if (a.y - ga < 0.5 && b.y - gb < 0.5) continue;
+    wall.quad(a, b, V(b.x, Math.min(b.y, gb - 0.4), b.z), V(a.x, Math.min(a.y, ga - 0.4), a.z), [s / 3, 0], [(s + 4) / 3, 0], [(s + 4) / 3, (b.y - gb) / 3], [s / 3, (a.y - ga) / 3]);
+  }
+  if (wall.p.length) {
+    tex.rock.t.wrapS = tex.rock.t.wrapT = THREE.RepeatWrapping;
+    const m = new THREE.Mesh(wall.geometry(), lambert({ map: tex.rock.t, color: '#e4ded2', emissive: '#ffffff', emissiveMap: tex.rock.t, emissiveIntensity: 0.18, side: THREE.DoubleSide }));
+    m.receiveShadow = true; scene.add(m);
+  }
 }
 
 // ---------- vegetation ----------
