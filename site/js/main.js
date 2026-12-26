@@ -502,6 +502,7 @@ function step(dt) {
   camPos.lerp(eye, lag); camLook.lerp(look, lag); snap = false;
   camera.position.copy(camPos);
   camera.lookAt(camLook);
+  mount.position.copy(camera.position); mount.quaternion.copy(camera.quaternion); // before any looking around
   if (state.view !== 'chase') { camera.rotateOnWorldAxis(camera.up, state.yaw); camera.rotateX(state.pitch); }
 
   sky.position.copy(camera.position);
@@ -537,7 +538,9 @@ function step(dt) {
 }
 
 const cockpit = makeCockpit();
-camera.add(cockpit); scene.add(camera);
+// the handlebars belong to the bike: they face the way it is going, however far the rider turns their head
+const mount = new THREE.Group();
+mount.add(cockpit); scene.add(mount);
 
 syncUI();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
