@@ -2,6 +2,7 @@
 import * as THREE from './three.js';
 import { CELL, clamp, rng, pixels } from './world.js';
 import { Soup, makeCar } from './scenery.js';
+import { STREET } from './streetstyles.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lambert = o => new THREE.MeshLambertMaterial(o);
@@ -88,7 +89,8 @@ export function prepareBuildings(world) {
   for (const b of world.scene.buildings) {
     const p = fitBesideRoad(world.road, b.p);
     if (!p) continue;
-    world.houses.push({ ...b, p, ...analyse(p) });
+    const [ox, oy] = centroid(b.p), look = (STREET[world.id] || []).find(o => Math.hypot(o.at[0] - ox, o.at[1] - oy) < 1.5);
+    world.houses.push({ ...b, p, look, ...analyse(p) });
     const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
     for (let x = Math.min(...xs) - 3; x <= Math.max(...xs) + 3; x += 3) for (let y = Math.min(...ys) - 3; y <= Math.max(...ys) + 3; y += 3)
       if (inside(x, y, p) || [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, c]) => inside(x + a, y + c, p))) world.buildingGrid.add(Math.round(x / 6) + ',' + Math.round(y / 6));
@@ -118,10 +120,11 @@ function tinted(g, img, colour, w, h, crop = 1) {
   g.globalCompositeOperation = 'multiply'; g.fillStyle = colour; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
 }
 // one bay (3.2 m) by one storey (2.9 m)
-function facade(tex, { wall, wood, style }) {
+function facade(tex, { wall, wood, style, shutters }) {
   return canvasTex(256, 232, g => {
     const r = rng(style * 31 + (wood ? 7 : 3));
     tinted(g, wood ? tex.planks.img : tex.plaster.img, wall, 256, 232, wood ? 1 : 0.6);
+    if ((style === 3 || shutters) && !wood) { g.globalAlpha = 0.85; g.fillStyle = wall; g.fillRect(0, 0, 256, 232); g.globalAlpha = 1; }
     const glass = (x, y, w, h) => {
       const gr = g.createLinearGradient(x, y, x + w * 0.7, y + h); gr.addColorStop(0, '#a9bfd1'); gr.addColorStop(0.4, '#34475a'); gr.addColorStop(1, '#10161e');
       g.fillStyle = gr; g.fillRect(x, y, w, h);
@@ -134,21 +137,23 @@ function facade(tex, { wall, wood, style }) {
       g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x, y, w, 5);
     };
     if (style === 0) { // shuttered farmhouse window
-      for (const sx of [34, 188]) { g.fillStyle = wood ? '#3d5a3a' : '#6b4426'; g.fillRect(sx, 52, 34, 124); g.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 58; y < 172; y += 9) g.fillRect(sx + 4, y, 26, 3); }
+      for (const sx of [34, 188]) { g.fillStyle = shutters || (wood ? '#3d5a3a' : '#6b4426'); g.fillRect(sx, 52, 34, 124); g.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 58; y < 172; y += 9) g.fillRect(sx + 4, y, 26, 3); }
       frame(78, 52, 100, 124, '#ece6d8');
     } else if (style === 1) { // painted surround, typical Ladin houses
       g.fillStyle = wood ? '#d9cdb2' : '#b98d5e'; g.fillRect(58, 32, 140, 170); frame(76, 50, 104, 134, '#f2eee4');
+    } else if (style === 3) { // plain window
+      frame(80, 56, 96, 112, wood ? '#4a2f1d' : '#7a6a5a');
     } else { // wide hotel glazing
       frame(34, 46, 188, 142, wood ? '#4a2f1d' : '#e6e1d4'); g.fillStyle = wood ? '#4a2f1d' : '#e6e1d4'; g.fillRect(96, 46, 6, 142); g.fillRect(156, 46, 6, 142);
     }
     g.fillStyle = '#4b3220'; g.fillRect(58, 188, 140, 14);
-    if (style !== 2) for (let i = 0; i < 90; i++) { g.fillStyle = i % 3 ? ['#c5222c', '#d8434b', '#b3122a'][i % 3] : '#3f7a35'; g.beginPath(); g.arc(62 + r() * 132, 184 + r() * 11, 2 + r() * 4, 0, 7); g.fill(); }
+    if (style < 2) for (let i = 0; i < 90; i++) { g.fillStyle = i % 3 ? ['#c5222c', '#d8434b', '#b3122a'][i % 3] : '#3f7a35'; g.beginPath(); g.arc(62 + r() * 132, 184 + r() * 11, 2 + r() * 4, 0, 7); g.fill(); }
   });
 }
 // ground floor: stone plinth, door or shop glazing
-function groundFloor(tex, door) {
+function groundFloor(tex, door, wall = '#e9e2d3') {
   return canvasTex(256, 232, g => {
-    tinted(g, tex.plaster.img, '#e9e2d3', 256, 232, 0.6);
+    tinted(g, tex.plaster.img, wall, 256, 232, 0.6);
     tinted2(g, tex.stone.img, 0, 196, 256, 36);
     const gr = g.createLinearGradient(0, 40, 200, 232); gr.addColorStop(0, '#8ba3b8'); gr.addColorStop(0.45, '#27333f'); gr.addColorStop(1, '#0f141a');
     if (door) { g.fillStyle = '#5a3a22'; g.fillRect(72, 48, 112, 184); g.fillStyle = gr; g.fillRect(84, 62, 40, 150); g.fillRect(132, 62, 40, 150); g.fillStyle = '#d8b36a'; g.fillRect(120, 136, 5, 24); g.fillRect(131, 136, 5, 24); }
@@ -164,6 +169,15 @@ const balconyTex = tex => canvasTex(128, 128, g => {
   g.globalCompositeOperation = 'source-over';
   g.fillStyle = 'rgba(40,20,8,.55)'; g.fillRect(0, 0, 128, 12); g.fillRect(0, 116, 128, 12);
 });
+const latticeTex = () => canvasTex(128, 128, g => {
+  g.fillStyle = '#ece9e0'; g.fillRect(0, 0, 128, 128);
+  g.globalCompositeOperation = 'destination-out';
+  for (let x = 16; x < 128; x += 32) for (let y = 36; y < 110; y += 32) { g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 12, y); g.lineTo(x, y + 12); g.lineTo(x - 12, y); g.fill(); }
+  g.globalCompositeOperation = 'source-over';
+});
+const glassRailTex = () => canvasTex(128, 128, g => {
+  g.fillStyle = '#26333d'; g.fillRect(0, 8, 128, 120); g.fillStyle = 'rgba(200,220,235,.25)'; g.fillRect(6, 14, 40, 108); g.fillStyle = '#b9bcbd'; g.fillRect(0, 0, 128, 10);
+});
 const slateTex = tex => canvasTex(512, 512, g => {
   g.filter = 'grayscale(1) brightness(1.55) contrast(1.15)'; g.drawImage(tex.roof.img, 0, 0, 512, 512);
 });
@@ -174,7 +188,7 @@ const signTex = name => canvasTex(512, 72, g => {
 
 export function addBuildings(scene, world, tex, photos) {
   const r = rng(303), { road } = world;
-  const bank = map => ({ soup: new Soup(), mat: lambert({ map, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.22 }) }); // lifts shaded walls
+  const bank = (map, lift = 0.22) => ({ soup: new Soup(), mat: lambert({ map, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: lift }) }); // lifts shaded walls
   const plasters = ['#f6f1e4', '#efdcb4', '#e6e9e2', '#e3bd9a', '#d8dfd0', '#f1cf8f'];
   const walls = plasters.map((wall, i) => bank(facade(tex, { wall, style: [0, 1, 0, 1, 2, 0][i] })));
   const woods = [['#c08a5c', 0], ['#8d6040', 0], ['#a9764c', 2]].map(([wall, style]) => bank(facade(tex, { wall, wood: true, style })));
@@ -197,8 +211,15 @@ export function addBuildings(scene, world, tex, photos) {
     return new THREE.Color().setRGB(R / 255, G / 255, B / 255, THREE.SRGBColorSpace).multiplyScalar(1.35);
   }
 
+  // buildings with a known look get their own materials, shared between equal colours
+  const made = new Map(), extra = (key, make) => { if (!made.has(key)) made.set(key, make()); return made.get(key); };
+  const paint = (wall, shutters) => extra('w' + wall + shutters, () => bank(facade(tex, { wall, style: shutters ? 0 : 3, shutters }), 0.55));
+  const clad = (wall, shutters) => extra('t' + wall + shutters, () => bank(facade(tex, { wall, wood: true, style: shutters ? 0 : 3, shutters }), 0.3));
+  const rails = kind => extra('r' + kind, () => ({ soup: new Soup(), mat: lambert({ map: kind === 'lattice' ? latticeTex() : glassRailTex(), alphaTest: 0.5, side: THREE.DoubleSide }) }));
+  const blooms = new Map();
   const names = [];
   for (const b of world.houses) {
+    const look = b.look;
     const { p, local, wings } = b;
     const n = p.length, c = centroid(p);
     const gs = p.map(([x, y]) => world.height(x, y));
@@ -207,15 +228,21 @@ export function addBuildings(scene, world, tex, photos) {
     const ccw = area > 0 ? 1 : -1; area = Math.abs(area);
     const church = b.t === 'church' || b.a === 'place_of_worship', chapel = b.t === 'chapel';
     const shed = !church && !chapel && area < 55, big = area > 180;
-    const floors = +b.l || (shed ? 1 : big ? 3 + (r() < 0.25 ? 1 : 0) : 2 + (r() < 0.3 ? 1 : 0));
+    const floors = look?.floors || +b.l || (shed ? 1 : big ? 3 + (r() < 0.25 ? 1 : 0) : 2 + (r() < 0.3 ? 1 : 0));
     const eave = g1 + (church ? 10 : chapel ? 5 : shed ? 2.7 : floors * 2.9);
     const rd = road.near(c[0], c[1]);
     const hotel = big && !church && (b.t === 'hotel' || !!b.n || r() < 0.4);
     const plaster = walls[church || chapel ? 0 : r() * walls.length | 0];
     const timber = woods[r() * woods.length | 0];
-    const upper = shed ? timber : !church && !chapel && r() < 0.5 ? timber : plaster;
-    const split = shed || church || chapel ? eave : upper === timber ? g1 + Math.max(1, floors - 1 - (r() < 0.4 ? 1 : 0)) * 2.9 : eave;
-    const base = shed ? timber : hotel || (rd && b.a) ? ground[1] : plaster;
+    let upper = shed ? timber : !church && !chapel && r() < 0.5 ? timber : plaster;
+    let split = shed || church || chapel ? eave : upper === timber ? g1 + Math.max(1, floors - 1 - (r() < 0.4 ? 1 : 0)) * 2.9 : eave;
+    let base = shed ? timber : hotel || (rd && b.a) ? ground[1] : plaster, main = plaster;
+    if (look) {
+      main = paint(look.wall, look.shutters);
+      upper = look.wood ? clad(look.wood, look.shutters) : main;
+      split = look.wood ? g1 + Math.min(look.plaster, floors - 1) * 2.9 : eave;
+      base = look.shop ? extra('g' + look.wall, () => bank(groundFloor(tex, false, look.wall), 0.55)) : main;
+    }
     const P = (x, y, h) => V(x, h, -y);
 
     // walls around the real outline
@@ -231,17 +258,21 @@ export function addBuildings(scene, world, tex, photos) {
       if (!shed && !church && !chapel) {
         const door = len > 6 && r() < 0.5;
         band(door && base !== ground[1] ? ground[0] : base, g1, g1 + 2.9, bays, g1);
-        if (split > g1 + 2.9) band(plaster, g1 + 2.9, split);
+        if (split > g1 + 2.9) band(main, g1 + 2.9, split);
       } else band(upper, g1, split);
       if (split < eave) { band(upper, split, eave); trim.quad(P(a[0] + nx * 0.08, a[1] + ny * 0.08, split - 0.12), P(e[0] + nx * 0.08, e[1] + ny * 0.08, split - 0.12), P(e[0] + nx * 0.08, e[1] + ny * 0.08, split + 0.12), P(a[0] + nx * 0.08, a[1] + ny * 0.08, split + 0.12), [0, 0], [1, 0], [1, 1], [0, 1], trimCol); }
       // timber balconies with flower boxes on the sunny sides
-      if (!shed && !church && !chapel && len > 5 && nx * 0.55 - ny * 0.52 > 0.05) {
+      const toRoad = rd ? (road.x[rd.i] - a[0]) * nx + (road.y[rd.i] - a[1]) * ny > 0 || -(road.tx[rd.i] * nx + road.ty[rd.i] * ny) > 0.6 : false;
+      if (!shed && !church && !chapel && len > 5 && look?.balc !== 'none' && (nx * 0.55 - ny * 0.52 > 0.05 || (look && toRoad))) {
+        const rail = look && look.balc !== 'wood' ? rails(look.balc) : balcony;
+        let bloom = flower;
+        if (look) bloom = look.flowers ? blooms.get(look.flowers) || blooms.set(look.flowers, new THREE.Color(look.flowers)).get(look.flowers) : null;
         for (let f = 1; f < floors; f++) {
           const y = g1 + f * 2.9, at = (t, o, h) => P(a[0] + dx * t + nx * o, a[1] + dy * t + ny * o, h), m = 0.6 / len;
-          balcony.soup.quad(at(m, 0.85, y), at(1 - m, 0.85, y), at(1 - m, 0.85, y + 1), at(m, 0.85, y + 1), [0, 0], [len - 1.2, 0], [len - 1.2, 1], [0, 1]);
-          for (const t of [m, 1 - m]) balcony.soup.quad(at(t, 0, y), at(t, 0.85, y), at(t, 0.85, y + 1), at(t, 0, y + 1), [0, 0], [0.85, 0], [0.85, 1], [0, 1]);
+          rail.soup.quad(at(m, 0.85, y), at(1 - m, 0.85, y), at(1 - m, 0.85, y + 1), at(m, 0.85, y + 1), [0, 0], [len - 1.2, 0], [len - 1.2, 1], [0, 1]);
+          for (const t of [m, 1 - m]) rail.soup.quad(at(t, 0, y), at(t, 0.85, y), at(t, 0.85, y + 1), at(t, 0, y + 1), [0, 0], [0.85, 0], [0.85, 1], [0, 1]);
           trim.quad(at(m, 0, y), at(1 - m, 0, y), at(1 - m, 0.88, y), at(m, 0.88, y), [0, 0], [1, 0], [1, 1], [0, 1], trimCol);
-          if (rd && rd.d < 90) trim.quad(at(m, 0.95, y + 0.9), at(1 - m, 0.95, y + 0.9), at(1 - m, 0.95, y + 1.14), at(m, 0.95, y + 1.14), [0, 0], [1, 0], [1, 1], [0, 1], flower);
+          if (bloom && rd && rd.d < 90) trim.quad(at(m, 0.95, y + 0.9), at(1 - m, 0.95, y + 0.9), at(1 - m, 0.95, y + 1.14), at(m, 0.95, y + 1.14), [0, 0], [1, 0], [1, 1], [0, 1], bloom);
         }
       }
       // remember the wall that looks at the road, for a name board
@@ -251,10 +282,11 @@ export function addBuildings(scene, world, tex, photos) {
         if (facing > 0.3 && len * facing > longest) { longest = len * facing; front = { mx, my, nx, ny, len }; }
       }
     }
-    if (b.n && front && !church) names.push({ name: b.n, ...front, y: g1 + 2.95 });
+    const label = look ? look.sign || b.n : b.n;
+    if (label && front && !church) names.push({ name: label, ...front, y: g1 + 2.95 });
 
     // ceiling closes any sliver the wings do not cover
-    const col = roofColour(c) || palette[church ? 1 : r() * palette.length | 0];
+    const col = look ? new THREE.Color(look.roof).multiplyScalar(1.35) : roofColour(c) || palette[church ? 1 : r() * palette.length | 0];
     const flat = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(...q)), []);
     for (const t of flat) roof.soup.tri(P(...p[t[0]], eave - 0.02), P(...p[t[1]], eave - 0.02), P(...p[t[2]], eave - 0.02), [0, 0], [0, 0], [0, 0], col);
 
@@ -264,7 +296,7 @@ export function addBuildings(scene, world, tex, photos) {
       const alongU = u1 - u0 >= v1 - v0, L = (alongU ? u1 - u0 : v1 - v0) / 2, W = (alongU ? v1 - v0 : u1 - u0) / 2;
       const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
       const Q = (a, s, h) => P(...b.world(alongU ? cu + a : cu + s, alongU ? cv + s : cv + a), h);
-      const slope = church ? 1.25 : shed ? 0.45 : 0.5, rise = W * slope, ridge = eave + rise - w * 0.05, o = shed ? 0.4 : 0.85, low = eave - o * slope;
+      const slope = look?.slope || (church ? 1.25 : shed ? 0.45 : 0.5), rise = W * slope, ridge = eave + rise - w * 0.05, o = shed ? 0.4 : 0.85, low = eave - o * slope;
       top = Math.max(top, ridge);
       for (const side of [-1, 1]) {
         const sl = Math.hypot(W + o, ridge - low);
@@ -303,7 +335,7 @@ export function addBuildings(scene, world, tex, photos) {
   }
 
   const add = (soup, mat, shadow = true) => { if (!soup.p.length) return; const m = new THREE.Mesh(soup.geometry(), mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); };
-  [...walls, ...woods, ...ground, roof, balcony].forEach(s => add(s.soup, s.mat));
+  [...walls, ...woods, ...ground, roof, balcony, ...made.values()].forEach(s => add(s.soup, s.mat));
   add(trim, lambert({ vertexColors: true, side: THREE.DoubleSide }));
 
   for (const s of names) {

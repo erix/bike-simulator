@@ -238,7 +238,7 @@ export async function buildWorld(id) {
     const bed = road.h[r.i] - 0.42;
     return Math.min(r.d < 7.5 ? bed : lerp(bed, natural(x, y), smooth((r.d - 7.5) / 30)), road.ceiling(x, y));
   }
-  return { scene, base, natural, height, land, road, inReach, isBeside, village: () => false, near: { x0: gn.x0, y0: gn.y0, x1: nx1, y1: ny1 }, far: gf };
+  return { id, scene, base, natural, height, land, road, inReach, isBeside, village: () => false, near: { x0: gn.x0, y0: gn.y0, x1: nx1, y1: ny1 }, far: gf };
 }
 
 const srgb = (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
