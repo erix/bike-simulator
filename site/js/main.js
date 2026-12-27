@@ -32,27 +32,28 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 900 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#bcd6f5', '#6b6a4c', 1.35));
+const skylight = new THREE.HemisphereLight('#bcd6f5', '#6b6a4c', 1.35);
+scene.add(sun, sun.target, skylight);
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(40000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { sunDir: { value: sunDir }, haze: { value: haze }, time: { value: 0 } },
+  uniforms: { sunDir: { value: sunDir }, haze: { value: haze }, time: { value: 0 }, rich: { value: 0 } },
   vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: /* glsl */`
-    varying vec3 d; uniform vec3 sunDir, haze; uniform float time;
+    varying vec3 d; uniform vec3 sunDir, haze; uniform float time, rich;
     float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
     float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1)),f.x), f.y); }
     float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<6;i++){ s+=a*n(p); p=p*2.03+17.1; a*=.5; } return s; }
     void main(){
       vec3 v=normalize(d); float up=max(v.y,0.);
-      vec3 col=mix(haze, vec3(0.085,0.25,0.62), pow(up,0.55));
+      vec3 col=mix(haze, mix(vec3(0.085,0.25,0.62), vec3(0.035,0.14,0.47), rich), pow(up,0.55-.1*rich));
       float s=max(dot(v,sunDir),0.);
       col+=vec3(1.,.82,.55)*(pow(s,900.)*6.+pow(s,12.)*.16);
       if(v.y>0.02){
         vec2 p=v.xz/(v.y+0.16)*1.7+vec2(time*0.004,0.);
-        float c=smoothstep(.52,.8,fbm(p+fbm(p*1.7)*.7));
+        float c=smoothstep(.52-.07*rich,.8-.1*rich,fbm(p+fbm(p*1.7)*.7));
         float shade=fbm(p*1.3+vec2(.18,.12));
-        col=mix(col, mix(vec3(.55,.62,.72), vec3(1.0,.98,.95), smoothstep(.7,.35,shade)), c*smoothstep(.02,.16,v.y));
+        col=mix(col, mix(vec3(.55,.62,.72)-rich*vec3(.1,.1,.09), vec3(1.0,.98,.95)*(1.+.08*rich), smoothstep(.7,.35,shade)), c*smoothstep(.02,.16,v.y));
       }
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
@@ -60,6 +61,31 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(40000, 32, 16), new THREE.Sh
 }));
 sky.frustumCulled = false;
 scene.add(sky);
+
+// the sky as a light source, for the glossy things: cars, riders, the bike
+const skyLight = (() => {
+  const room = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer), ground = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4e5238', side: THREE.BackSide }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), sky.material);
+  room.add(dome, ground);
+  const map = pmrem.fromScene(room, 0, 0.1, 200).texture;
+  pmrem.dispose();
+  return map;
+})();
+// the two looks: the newer one has a warmer, stronger sun, deeper shadows that reach further and a filmic tone curve
+let shadowReach = 60;
+function applyLook(rich) {
+  renderer.toneMapping = rich ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+  renderer.toneMappingExposure = rich ? 1.22 : 1;
+  sun.color.set(rich ? '#ffe0b4' : '#fff0d8'); sun.intensity = rich ? 3.8 : 2.5;
+  skylight.color.set(rich ? '#c2d0e6' : '#bcd6f5'); skylight.groundColor.set(rich ? '#a8936a' : '#6b6a4c'); skylight.intensity = rich ? 2.5 : 1.35;
+  scene.environment = rich ? skyLight : null;
+  sky.material.uniforms.rich.value = rich ? 1 : 0;
+  const half = rich ? 190 : 110, size = rich ? Math.min(3072, renderer.capabilities.maxTextureSize) : 2048;
+  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
+  sun.shadow.camera.updateProjectionMatrix();
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  shadowReach = rich ? 130 : 60;
+}
 
 async function texture(url) {
   const img = await loadImage(url);
@@ -215,9 +241,9 @@ const rideInfo = await (await fetch('./data/rides.json')).json();
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
 const recall = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
 const saved = (() => { try { return JSON.parse(localStorage.getItem('campolongo-rider')) || {}; } catch { return {}; } })();
-const state = { ride: RIDES[0], leg: 0, s: START, v: 0, playing: true, rate: 1, view: 'driver', peaks: true, yaw: 0, pitch: 0, watts: 250, weight: saved.weight || 75, difficulty: saved.difficulty ?? 100, erg: false, moving: 0, work: 0, climbed: 0 };
+const state = { ride: RIDES[0], leg: 0, s: START, v: 0, playing: true, rate: 1, view: 'driver', peaks: true, yaw: 0, pitch: 0, watts: 250, weight: saved.weight || 75, difficulty: saved.difficulty ?? 100, erg: false, look: saved.look ?? true, moving: 0, work: 0, climbed: 0 };
 const params = new URLSearchParams(location.hash.slice(1));
-const remember = () => { try { localStorage.setItem('campolongo-rider', JSON.stringify({ weight: state.weight, difficulty: state.difficulty })); } catch {} };
+const remember = () => { try { localStorage.setItem('campolongo-rider', JSON.stringify({ weight: state.weight, difficulty: state.difficulty, look: state.look })); } catch {} };
 
 const status = text => { $('bikeStatus').textContent = $('bikeStatus2').textContent = text; };
 const bike = new SmartBike(text => { status(text); if (bike.connected) state.rate = 1; syncUI(); });
@@ -320,6 +346,7 @@ setInterval(savePlace, 3000);
 addEventListener('pagehide', savePlace);
 $('play').onclick = () => { if (!sec) return; if (atEnd()) startRide(state.ride, true); else state.playing = !state.playing; syncUI(); };
 $('rate').onclick = () => { state.rate = rates[(rates.indexOf(state.rate) + 1) % rates.length]; syncUI(); };
+$('look').onclick = () => { state.look = !state.look; applyLook(state.look); remember(); syncUI(); };
 $('peaks').onclick = () => { state.peaks = !state.peaks; syncUI(); };
 $('hide').onclick = () => document.body.classList.add('clean');
 $('connect').onclick = $('connect2').onclick = async () => {
@@ -350,6 +377,7 @@ function syncUI() {
   $('wattsLabel').textContent = `${state.erg ? 'ERG target' : 'Demo power'} ${state.watts} W`;
   $('diffLabel').textContent = `Gradient feel ${state.difficulty}%`;
   $('peaks').setAttribute('aria-pressed', state.peaks);
+  $('look').setAttribute('aria-pressed', state.look);
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
 }
 addEventListener('keydown', e => {
@@ -510,7 +538,7 @@ function step(dt) {
   // the shadow box follows the car, snapped so edges do not crawl
   if (shadowAnchor.distanceTo(here) > 4) shadowAnchor.set(Math.round(here.x), here.y, Math.round(here.z));
   dir.subVectors(look, here).setY(0).normalize();
-  sun.target.position.copy(shadowAnchor).addScaledVector(dir, 60);
+  sun.target.position.copy(shadowAnchor).addScaledVector(dir, shadowReach);
   sun.position.copy(sun.target.position).addScaledVector(sunDir, 420);
   sec.updateTrees(camera.position);
   sec.updateGrass(s);
@@ -542,6 +570,7 @@ const cockpit = makeCockpit();
 const mount = new THREE.Group();
 mount.add(cockpit); scene.add(mount);
 
+applyLook(state.look);
 syncUI();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 renderer.setAnimationLoop(now => {

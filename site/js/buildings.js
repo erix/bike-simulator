@@ -219,6 +219,39 @@ export function addBuildings(scene, world, tex, photos) {
   const clad = (wall, shutters) => extra('t' + wall + shutters, () => bank(facade(tex, { wall, wood: true, style: shutters ? 0 : 3, shutters }), 0.3));
   const rails = kind => extra('r' + kind, () => ({ soup: new Soup(), mat: lambert({ map: kind === 'lattice' ? latticeTex() : glassRailTex(), alphaTest: 0.5, side: THREE.DoubleSide }) }));
   const blooms = new Map();
+  // Houses near the road get windows built out from plain walls, so the sun gives them depth.
+  const plain = (map, colour) => canvasTex(256, 232, g => { tinted(g, map, colour, 256, 232, 0.6); });
+  const render = colour => extra('p' + colour, () => bank(plain(tex.plaster.img, colour), 0.3));
+  const boards = colour => extra('b' + colour, () => bank(plain(tex.planks.img, colour), 0.22));
+  const panes = { soup: new Soup(), mat: new THREE.MeshStandardMaterial({ color: '#27384a', roughness: 0.08, metalness: 0.75, side: THREE.DoubleSide }) };
+  const colours = new Map(), tone = hex => colours.get(hex) || colours.set(hex, new THREE.Color(hex)).get(hex);
+  const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  // a board standing `out` metres off the wall, with its four edges so that it casts and catches shadow
+  function slab(at, u0, u1, y0, y1, out, colour, back = 0.02) {
+    const q = (a, b, c, d) => trim.quad(a, b, c, d, ...uv, colour);
+    q(at(u0, y0, out), at(u1, y0, out), at(u1, y1, out), at(u0, y1, out));
+    q(at(u0, y1, back), at(u1, y1, back), at(u1, y1, out), at(u0, y1, out));
+    q(at(u0, y0, back), at(u1, y0, back), at(u1, y0, out), at(u0, y0, out));
+    q(at(u0, y0, back), at(u0, y1, back), at(u0, y1, out), at(u0, y0, out));
+    q(at(u1, y0, back), at(u1, y1, back), at(u1, y1, out), at(u1, y0, out));
+  }
+  // one window: dark glass, a frame and sill standing proud of it, and shutters or flowers where the house has them
+  function opening(at, u, y, w, h, { frame, shutter, flowers }) {
+    const l = u - w / 2, rt = u + w / 2;
+    panes.soup.quad(at(l, y, 0.03), at(rt, y, 0.03), at(rt, y + h, 0.03), at(l, y + h, 0.03), ...uv);
+    slab(at, l - 0.1, l, y, y + h, 0.11, frame);
+    slab(at, rt, rt + 0.1, y, y + h, 0.11, frame);
+    slab(at, l - 0.14, rt + 0.14, y + h, y + h + 0.13, 0.15, frame);
+    slab(at, l - 0.14, rt + 0.14, y - 0.1, y, 0.2, frame);
+    slab(at, u - 0.03, u + 0.03, y, y + h, 0.06, frame);
+    if (w > 1.7) for (const x of [u - w / 4, u + w / 4]) slab(at, x - 0.03, x + 0.03, y, y + h, 0.06, frame);
+    else slab(at, l, rt, y + h * 0.66, y + h * 0.66 + 0.05, 0.06, frame);
+    if (shutter) for (const [a, b] of [[l - 0.66, l - 0.14], [rt + 0.14, rt + 0.66]]) slab(at, a, b, y, y + h, 0.07, shutter);
+    if (flowers) {
+      slab(at, l - 0.08, rt + 0.08, y - 0.3, y - 0.1, 0.3, tone('#4b3220'));
+      for (let x = l; x < rt - 0.1; x += 0.22) slab(at, x, x + 0.18, y - 0.1, y + 0.03 + 0.08 * r(), 0.28 + 0.05 * r(), r() < 0.7 ? flowers : tone('#3f7a35'), 0.14);
+    }
+  }
   const names = [];
   for (const b of world.houses) {
     let look = b.look;
@@ -247,6 +280,22 @@ export function addBuildings(scene, world, tex, photos) {
       base = look.shop ? extra('g' + look.wall, () => bank(groundFloor(tex, false, look.wall), 0.55)) : main;
     }
     const P = (x, y, h) => V(x, h, -y);
+    const detailed = rd && rd.d < 70 && !shed && !church && !chapel;
+    let windows;
+    if (detailed) {
+      const wall = look?.wall || plasters[r() * plasters.length | 0], wood = look ? look.wood : upper === timber ? ['#a9704a', '#7c5236', '#8f603f'][r() * 3 | 0] : null;
+      main = render(wall);
+      upper = wood ? boards(wood) : main;
+      split = wood ? g1 + (look ? Math.min(look.plaster, floors - 1) : Math.max(1, floors - 1 - (r() < 0.4 ? 1 : 0))) * 2.9 : eave;
+      base = main;
+      const shop = look ? look.shop : hotel || !!b.a;
+      windows = {
+        shop, wide: hotel,
+        frame: tone(wood && r() < 0.5 ? '#5a3a26' : '#ece6d8'),
+        shutter: look ? look.shutters && tone(look.shutters) : !hotel && r() < 0.5 ? tone(r() < 0.5 ? '#3f6b48' : '#6b4426') : null,
+        flowers: look ? look.flowers && tone(look.flowers) : r() < 0.6 ? tone('#c0222c') : null
+      };
+    }
 
     // walls around the real outline
     let longest = 0, front = null;
@@ -260,7 +309,7 @@ export function addBuildings(scene, world, tex, photos) {
       trim.quad(P(a[0] + nx * 0.06, a[1] + ny * 0.06, g0), P(e[0] + nx * 0.06, e[1] + ny * 0.06, g0), P(e[0] + nx * 0.06, e[1] + ny * 0.06, g1 + 0.25), P(a[0] + nx * 0.06, a[1] + ny * 0.06, g1 + 0.25), [0, 0], [1, 0], [1, 1], [0, 1], stone);
       if (!shed && !church && !chapel) {
         const door = len > 6 && r() < 0.5;
-        band(door && base !== ground[1] ? ground[0] : base, g1, g1 + 2.9, bays, g1);
+        band(door && !detailed && base !== ground[1] ? ground[0] : base, g1, g1 + 2.9, bays, g1);
         if (split > g1 + 2.9) band(main, g1 + 2.9, split);
       } else band(upper, g1, split);
       if (split < eave) { band(upper, split, eave); trim.quad(P(a[0] + nx * 0.08, a[1] + ny * 0.08, split - 0.12), P(e[0] + nx * 0.08, e[1] + ny * 0.08, split - 0.12), P(e[0] + nx * 0.08, e[1] + ny * 0.08, split + 0.12), P(a[0] + nx * 0.08, a[1] + ny * 0.08, split + 0.12), [0, 0], [1, 0], [1, 1], [0, 1], trimCol); }
@@ -276,6 +325,18 @@ export function addBuildings(scene, world, tex, photos) {
           for (const t of [m, 1 - m]) rail.soup.quad(at(t, 0, y), at(t, 0.85, y), at(t, 0.85, y + 1), at(t, 0, y + 1), [0, 0], [0.85, 0], [0.85, 1], [0, 1]);
           trim.quad(at(m, 0, y), at(1 - m, 0, y), at(1 - m, 0.88, y), at(m, 0.88, y), [0, 0], [1, 0], [1, 1], [0, 1], trimCol);
           if (bloom && rd && rd.d < 90) trim.quad(at(m, 0.95, y + 0.9), at(1 - m, 0.95, y + 0.9), at(1 - m, 0.95, y + 1.14), at(m, 0.95, y + 1.14), [0, 0], [1, 0], [1, 1], [0, 1], bloom);
+        }
+      }
+      if (windows && len >= 2.2) {
+        const at = (u, y, o) => P(a[0] + dx * u / len + nx * o, a[1] + dy * u / len + ny * o, y);
+        const count = Math.max(1, Math.round(len / 3.2)), bay = len / count, door = len > 6 && r() < 0.6 ? r() * count | 0 : -1;
+        const w = Math.min(windows.wide ? 1.9 : 1.15, bay - 0.6);
+        for (let k = 0; k < count && w > 0.5; k++) {
+          const u = (k + 0.5) * bay;
+          if (k === door) { opening(at, u, g1 + 0.1, Math.min(1.5, bay - 0.5), 2.3, { frame: tone('#5a3a22') }); continue; }
+          if (windows.shop) opening(at, u, g1 + 0.45, Math.min(2.5, bay - 0.45), 1.95, { frame: tone('#3f2a1b') });
+          else opening(at, u, g1 + 0.95, w, 1.3, windows);
+          for (let f = 1; f < floors; f++) opening(at, u, g1 + f * 2.9 + 0.85, w, 1.4, windows);
         }
       }
       // remember the wall that looks at the road, for a name board
@@ -338,7 +399,7 @@ export function addBuildings(scene, world, tex, photos) {
   }
 
   const add = (soup, mat, shadow = true) => { if (!soup.p.length) return; const m = new THREE.Mesh(soup.geometry(), mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); };
-  [...walls, ...woods, ...ground, roof, balcony, ...made.values()].forEach(s => add(s.soup, s.mat));
+  [...walls, ...woods, ...ground, roof, balcony, panes, ...made.values()].forEach(s => add(s.soup, s.mat));
   add(trim, lambert({ vertexColors: true, side: THREE.DoubleSide }));
 
   for (const s of names) {

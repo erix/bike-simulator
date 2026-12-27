@@ -2,6 +2,7 @@
 // noted by eye from Mapillary street photos (September 2025, CC BY-SA 4.0). No photo is used as a texture.
 export const STREET = {
   campolongo: [
+   {at: [35.9, 3001.1], floors: 5, wall: "#f4f2ec", wood: "#7a3626", plaster: 1, balc: "wood", flowers: "#c0222c", roof: "#4b4a4c", shop: true, sign: "HOTEL POSTA ZIRM" },
    {at: [-32.8, 3214.0], floors: 4, wall: "#f4f2ec", wood: "#6a4530", plaster: 3, balc: "wood", shutters: "#8d5c3a", roof: "#4b4a4c", shop: true, sign: "SPORTING  RESIDENCE" },
    {at: [20.1, 3182.4], floors: 4, wall: "#f4f2ec", wood: "#a8693d", plaster: 1, balc: "wood", flowers: "#f2efe8", roof: "#4b4a4c", shop: true, sign: "VILLA TONY" },
    {at: [13.8, 3195.5], floors: 4, wall: "#f4f2ec", wood: "#a8693d", plaster: 1, balc: "wood", flowers: "#f2efe8", roof: "#4b4a4c", shop: true },
